@@ -159,7 +159,7 @@ After `bnpl_model.joblib` exists, run:
 streamlit run app.py
 ```
 
-Type the credit score, income, checkout time, BNPL provider and connection type, then click **Check risk**. The app shows the chance of default and says **RISKY** or **SAFE** using the saved cut-off.
+The app has 3 tabs: **Check Risk** (type the customer details and see the chance of default on a meter, the reasons, and a "What if...?" comparison), **Data Insights** (charts from `bnpl_dataset_cleaned.csv`) and **History** (checks made in the session, with CSV download). Keep `bnpl_dataset_cleaned.csv` in the same folder to see the charts.
 
 > If you train the model again with a different scikit-learn version, run the notebook again so the saved model matches your version.
 
