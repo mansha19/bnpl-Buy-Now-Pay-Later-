@@ -21,10 +21,9 @@ The goal is to build a model that looks at the details of a purchase and estimat
 ## 📂 Project Structure
 
 ```
-BNPL_PROJECT/
-├── PML_BNPL_Project_1.ipynb    # Main notebook (all steps, code and conclusions)
-├── bnpl_dataset_v2.csv         # Clean dataset (50,000 rows, 13 columns)
-├── bnpl_dataset_v2_dirty.csv   # Dirty version used to practise data cleaning
+├── PML_BNPL_Project_1.ipynb    # Main notebook (all steps, code and conclusion)
+├── bnpl_dataset_v2_dirty.csv   # Original dirty dataset (50,500 rows, 13 columns) - the notebook reads this
+├── bnpl_dataset_cleaned.csv    # Clean data saved by the notebook (49,000 rows)
 └── README.md
 ```
 
@@ -48,63 +47,64 @@ BNPL_PROJECT/
 | `Browser` | Category | Browser used |
 | `Repayment_Status` | **Target** | `Paid On Time`, `Late Payment` or `Defaulted` |
 
-**Class balance:** about 76.8% paid on time, 14.7% paid late, **8.5% defaulted**, so the data is heavily imbalanced.
+**Class balance:** only about **8.5%** of customers default, so the data is imbalanced and accuracy alone is not a good score.
 
 ---
 
 ## 🔄 Workflow
 
-1. **Understand the problem** – define the target and the goal.
-2. **Collect the data** – load the dataset.
-3. **Data cleaning** – fix text formats, remove `$` and `,`, convert to numbers, turn impossible values (e.g. age 150) into `NaN`, drop rows with no target.
-4. **Exploratory Data Analysis** – histograms, boxplots, default rate by category, correlation heatmap, chi-square tests.
-5. **Data checks** – missing values, duplicates, outliers (IQR).
-6. **Feature engineering** – new features:
-   - `purchase_to_income_ratio`
-   - `is_vpn`
-   - `low_credit_flag` (credit score below 580)
-7. **Train/test split** – 80/20, stratified.
-8. **Feature selection** – correlation and F-test.
-9. **Preprocessing (fit on training data only)** – median imputation, outlier capping, standard scaling, one-hot encoding.
-10. **Model training** – 5-fold stratified cross-validation.
-11. **Hyperparameter tuning** – `GridSearchCV` scored on PR-AUC.
-12. **Final evaluation** – metrics, confusion matrix, threshold analysis, permutation importance.
+1. **Understand the problem and collect the data.**
+2. **Clean the data** – fix text, remove `$` and `,`, give every number column a valid range (age 18–100, credit score 300–850, income, purchase amount and checkout time limits). Wrong values such as age 999, credit score 9999, income 1,500,000 and purchase 99,999 become empty and are filled with the training median. Remove rows with no target and repeated transactions (49,000 rows left).
+3. **EDA** – only the useful graphs: default rate by credit score, by connection type, and chi-square tests.
+4. **Feature engineering:**
+   - `low_credit_flag` – credit score below 580
+   - `is_vpn` – customer uses VPN
+   - `vpn_and_low_credit` – VPN and low credit score together
+   - `fast_checkout_flag` – checkout in 15 seconds or less
+5. **Train/test split** – 80/20, stratified. Empty values are filled and numbers scaled using training data only.
+6. **Compare models** with 5-fold cross-validation, including a **Dummy model** as the minimum score.
+7. **Tune** the models with `GridSearchCV` (scored on PR-AUC).
+8. **Choose the cut-off score** from training data using a cost idea (missed default = 5, false alarm = 1).
+9. **Final test** – metrics, confusion matrix, ROC and PR curves, risk bands, important columns.
+10. **Predictions** – one test customer and one new customer typed by the user.
+
+Only these columns are used by the model: `credit_score`, `annual_income`, `checkout_time_seconds`, the 4 new features, `bnpl_provider` and `connection_type`. Gender, browser, device type, purchase category, age and purchase amount showed no useful link with default.
 
 ---
 
 ## 🤖 Models Compared
 
-| Model | Notes |
-|---|---|
-| Logistic Regression | Simple and easy to explain |
-| Random Forest | Many decision trees combined |
-| Gradient Boosting (`HistGradientBoostingClassifier`) | Trees built one after another to fix earlier mistakes |
+| Model | CV ROC-AUC | CV PR-AUC |
+|---|---:|---:|
+| Dummy (always "no default") | 0.500 | 0.085 |
+| Logistic Regression | 0.749 | 0.246 |
+| Random Forest | 0.754 | 0.250 |
+| Gradient Boosting | 0.755 | 0.250 |
 
-All models use `class_weight="balanced"` to handle the small number of defaults.
+All three real models are far better than the Dummy model and close to each other. After tuning, **Gradient Boosting** had the best score and was chosen.
 
 ---
 
-## 🏆 Results
-
-**Final model:** Tuned Random Forest (`max_depth = 10`, `min_samples_leaf = 10`), chosen for the best cross-validation PR-AUC.
+## 🏆 Results (test data, cut-off 0.16)
 
 | Metric | Score |
 |---|---:|
-| Accuracy | 60.1% |
-| Recall | 79.2% |
-| Precision | 15.0% |
-| F1 | 0.252 |
-| ROC-AUC | 0.761 |
-| PR-AUC | 0.260 |
+| ROC-AUC | 0.752 |
+| PR-AUC | 0.236 (Dummy = 0.085) |
+| Recall | 0.325 |
+| Precision | 0.345 |
+| F1 | 0.335 |
+| Accuracy | 0.891 |
 
-**Why accuracy is low:** a dummy model that says "no default" for everyone gets about 91.5% accuracy but catches **zero** defaults. The final model trades accuracy for **recall**, so it catches about 79% of real defaults.
+The cut-off 0.16 was found from training data. With the normal cut-off 0.5, the model finds almost no defaults, so choosing the cut-off matters.
+
+**Risk bands:** the very high risk group has about a 20% default rate and holds about 48% of all defaults. The top 40% of customers hold about 72% of all defaults.
 
 ### Key findings
-- Higher **credit score** means fewer defaults.
-- **VPN users** default more than WiFi or mobile-data users.
-- **BNPL provider** also appears to matter.
-- Gender, browser, device type and purchase category show weak links with default.
-- The three models score very close to each other. Logistic Regression is a good choice when explainability matters.
+- **Credit score below 580** gives about 14% defaults. From 580 and above only about 2%. It is a sharp step, not a smooth slope.
+- **VPN users** default more. VPN with credit score below 580 is the riskiest group (about 40%).
+- Afterpay and very fast checkouts are slightly riskier.
+- Only a few columns carry real information, so all models stop at ROC-AUC of about 0.75.
 
 ---
 
@@ -112,47 +112,44 @@ All models use `class_weight="balanced"` to handle the small number of defaults.
 
 - Data is synthetic, not real customer data.
 - Signals in the data are weak, so predictions are not always correct.
-- Fairness across groups was not fully checked.
-- The number of default cases in the test set is limited.
-- A small tuning grid was used to save time.
+- The cost numbers (5 and 1) are an assumption. A real company must use its own costs.
+- VPN use may not be a fair reason to refuse a customer. Fairness across groups was not fully checked.
+- The test set has only 830 defaults, so scores can change a little with another split.
 - Model output should support a human decision, not replace it.
 
 ## 🚀 Future Improvements
 
-- Use real payment history data
-- Try a larger hyperparameter search
+- Use real payment history data (earlier late payments, earlier BNPL loans)
+- Use the real cost of a default for each purchase
 - Run a fairness check across groups
-- Remove repeated or overlapping features
-- Pick a cut-off threshold based on the business cost of a missed default
+- Check the model again every few months with new data
 
 ---
 
 ## 🛠️ Tech Stack
 
-Python · Pandas · NumPy · Matplotlib · Seaborn · SciPy · Scikit-learn · Jupyter Notebook
+Python · Pandas · NumPy · Matplotlib · SciPy · Scikit-learn · Jupyter Notebook
 
 ## ▶️ How to Run
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/mansha19/<your-repo-name>.git
-cd <your-repo-name>
+git clone https://github.com/mansha19/bnpl-Buy-Now-Pay-Later-.git
+cd bnpl-Buy-Now-Pay-Later-
 
 # 2. Install the libraries
-pip install pandas numpy matplotlib seaborn scipy scikit-learn jupyter
+pip install pandas numpy matplotlib scipy scikit-learn jupyter
 
 # 3. Open the notebook
 jupyter notebook PML_BNPL_Project_1.ipynb
 ```
 
-Keep the CSV files in the same folder as the notebook.
-
-> Note: the notebook currently loads `bnpl_dataset_v2_dirty.csv` and cleans it in Step 3.5. The final results above were produced on the clean `bnpl_dataset_v2.csv`.
+Keep the CSV files in the same folder as the notebook. The notebook reads `bnpl_dataset_v2_dirty.csv`, cleans it, and saves `bnpl_dataset_cleaned.csv`.
 
 ---
 
-## Contibution
+## Contribution
 
-- Astha Pitambarwale(https://github.com/AsthaPitambarwale)
-- Mansha Manglani(https://github.com/mansha19)
-- Vivek Sanap(https://github.com/viveksanap04)
+- Astha Pitambarwale (https://github.com/AsthaPitambarwale)
+- Mansha Manglani (https://github.com/mansha19)
+- Vivek Sanap (https://github.com/viveksanap04)
