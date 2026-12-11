@@ -151,7 +151,8 @@ Keep the CSV files in the same folder as the notebook.
 
 ---
 
-## 👤 Author
+## Contibution
 
-**Mansha**
-GitHub: [@mansha19](https://github.com/mansha19)
+- Astha Pitambarwale(https://github.com/AsthaPitambarwale)
+- Mansha Manglani(https://github.com/mansha19)
+- Vivek Sanap(https://github.com/viveksanap04)
