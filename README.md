@@ -24,6 +24,9 @@ The goal is to build a model that looks at the details of a purchase and estimat
 ├── PML_BNPL_Project_1.ipynb    # Main notebook (all steps, code and conclusion)
 ├── bnpl_dataset_v2_dirty.csv   # Original dirty dataset (50,500 rows, 13 columns) - the notebook reads this
 ├── bnpl_dataset_cleaned.csv    # Clean data saved by the notebook (49,000 rows)
+├── bnpl_model.joblib           # Saved final model (made by the notebook, Step 12)
+├── app.py                      # Streamlit app (frontend) that uses the saved model
+├── requirements.txt            # Libraries to install
 └── README.md
 ```
 
@@ -67,6 +70,8 @@ The goal is to build a model that looks at the details of a purchase and estimat
 8. **Choose the cut-off score** from training data using a cost idea (missed default = 5, false alarm = 1).
 9. **Final test** – metrics, confusion matrix, ROC and PR curves, risk bands, important columns.
 10. **Predictions** – one test customer and one new customer typed by the user.
+11. **Save the model** – `bnpl_model.joblib` holds the model, scaler, median values, column names and cut-off.
+12. **Streamlit app** – `app.py` loads the saved model and checks the risk of a new customer.
 
 Only these columns are used by the model: `credit_score`, `annual_income`, `checkout_time_seconds`, the 4 new features, `bnpl_provider` and `connection_type`. Gender, browser, device type, purchase category, age and purchase amount showed no useful link with default.
 
@@ -138,13 +143,25 @@ git clone https://github.com/mansha19/bnpl-Buy-Now-Pay-Later-.git
 cd bnpl-Buy-Now-Pay-Later-
 
 # 2. Install the libraries
-pip install pandas numpy matplotlib scipy scikit-learn jupyter
+pip install -r requirements.txt
 
-# 3. Open the notebook
+# 3. Open the notebook (it trains the model and saves bnpl_model.joblib)
 jupyter notebook PML_BNPL_Project_1.ipynb
 ```
 
-Keep the CSV files in the same folder as the notebook. The notebook reads `bnpl_dataset_v2_dirty.csv`, cleans it, and saves `bnpl_dataset_cleaned.csv`.
+Keep the CSV files in the same folder as the notebook. The notebook reads `bnpl_dataset_v2_dirty.csv`, cleans it, and saves `bnpl_dataset_cleaned.csv` and `bnpl_model.joblib`.
+
+## 🖥️ Streamlit App
+
+After `bnpl_model.joblib` exists, run:
+
+```bash
+streamlit run app.py
+```
+
+Type the credit score, income, checkout time, BNPL provider and connection type, then click **Check risk**. The app shows the chance of default and says **RISKY** or **SAFE** using the saved cut-off.
+
+> If you train the model again with a different scikit-learn version, run the notebook again so the saved model matches your version.
 
 ---
 
