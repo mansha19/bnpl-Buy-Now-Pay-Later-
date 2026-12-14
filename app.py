@@ -348,7 +348,11 @@ button[data-testid="stBaseButton-secondary"], button[kind="secondary"] { border-
 
 .tbl { width:100%; border-collapse:collapse; font-size:.95rem; }
 .tbl th { text-align:left; color:__MUTED__; font-weight:600; padding:12px 14px; border-bottom:1px solid __LINE__; font-size:.84rem; }
-.tbl td { padding:14px; border-bottom:1px solid __LINE__; }
+.tbl td { padding:12px 10px; border-bottom:1px solid __LINE__; white-space:nowrap; }
+.tbl.hist { table-layout:auto; width:100%; font-size:.9rem; }
+.tbl.hist th { white-space:normal; padding:12px 8px; }
+.tbl.hist td { white-space:normal; word-break:break-word; padding:12px 8px; }
+@media (max-width:1100px) { .tbl.hist { font-size:.8rem; } .tbl.hist th, .tbl.hist td { padding:10px 5px; } .tbl.hist .rpill { font-size:.68rem; padding:3px 7px; } }
 .rpill { color:#fff !important; font-weight:800; font-size:.78rem; padding:4px 11px; border-radius:999px; }
 .empty { text-align:center; padding:34px 10px; color:__MUTED__; font-size:1rem; }
 .note { color:__MUTED__; font-size:.84rem; margin-top:14px; line-height:1.6; }
@@ -600,25 +604,42 @@ else:
                 md(f'<div class="ui kpi {cls}"><div class="l">{l}</div><div class="v">{v}</div><div class="n">{n}</div></div>')
 
         colors = {"LOW RISK": SAFE, "MEDIUM RISK": WATCH, "HIGH RISK": RISK}
-        head = "".join(f"<th>{esc(c)}</th>" for c in table.columns)
+        short = {"Saved at": "Saved", "Credit score": "Credit", "Checkout (s)": "Checkout",
+                 "Chance of default %": "Default chance"}
+        cols = [c for c in HISTORY_COLS if c in table.columns]
+        head = "".join(f"<th>{esc(short.get(c, c))}</th>" for c in cols)
+
+        rows_opt = st.selectbox("Rows to show", ["Latest 10", "Latest 25", "All"], index=0)
+        limit = {"Latest 10": 10, "Latest 25": 25}.get(rows_opt, len(table))
+
         body = ""
-        for _, r in table.iloc[::-1].iterrows():
+        for _, r in table.iloc[::-1].head(limit).iterrows():
             tds = ""
-            for c in table.columns:
+            for c in cols:
+                v = r[c]
                 if c == "Result":
-                    tds += f'<td><span class="rpill" style="background:{colors[r[c]]}">{esc(r[c].title())}</span></td>'
+                    tds += f'<td><span class="rpill" style="background:{colors.get(v, WATCH)}">{esc(str(v).title())}</span></td>'
                 elif c == "Income":
-                    tds += f"<td>₹{int(r[c]):,}</td>"
+                    tds += f"<td>₹{int(v):,}</td>"
                 elif c == "Chance of default %":
-                    tds += f"<td><b>{r[c]}%</b></td>"
+                    tds += f"<td><b>{v}%</b></td>"
+                elif c == "Saved at":
+                    try:
+                        v = pd.to_datetime(v).strftime("%d %b, %H:%M")
+                    except Exception:
+                        pass
+                    tds += f"<td>{esc(v)}</td>"
                 else:
-                    tds += f"<td>{esc(r[c])}</td>"
+                    tds += f"<td>{esc(v)}</td>"
             body += f"<tr>{tds}</tr>"
+
+        # Full-width table: all columns fit, no sideways scrolling
+        md(card(f'<table class="tbl hist"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>',
+                "Saved assessments", f"Newest first · showing {min(limit, len(table))} of {len(table)}"))
+        st.write("")
+
         h1, h2 = st.columns([3, 2], gap="large")
         with h1:
-            md(card(f'<div style="overflow-x:auto"><table class="tbl"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>',
-                    "Saved assessments", "Newest first"))
-        with h2:
             counts = table["Result"].value_counts()
             mx = max(counts.max(), 1) * 1.15
             dist = ""
@@ -627,12 +648,11 @@ else:
                 dist += (f'<div class="brow"><div class="bl">{lab.title()}</div><div class="btrack"><div class="bfill" '
                          f'style="width:{n / mx * 100:.1f}%;background:{colors[lab]}"></div></div><div class="bval">{n}</div></div>')
             md(card(dist, "Result mix", "How many checks fell in each band"))
+        with h2:
+            md(card('<div class="note" style="margin-bottom:6px">Your full history is stored in '
+                    '<b>bnpl_history.csv</b>. Download a copy any time.</div>', "Export", "CSV file"))
             st.download_button("⬇️  Download history (CSV)", table.to_csv(index=False).encode("utf-8"),
                                "bnpl_checks.csv", "text/csv", use_container_width=True)
-            if st.button("Clear history", use_container_width=True):
-                ss["history"] = []
-                save_history([])
-                st.rerun()
 
 md('<div class="ui note" style="text-align:center;margin-top:26px">BNPL Risk Desk · Prototype on sample data. '
    'Decision support only, human review required.</div>')
