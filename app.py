@@ -229,6 +229,25 @@ def save_history(items):
     os.replace(tmp, HISTORY_FILE)
 
 
+def view_entry(i):
+    """Button callback: load a saved assessment back into the Assess page."""
+    e = st.session_state["history"][i]
+    p = fix({"credit": e["Credit score"], "income": e["Income"], "checkout": e["Checkout (s)"],
+             "provider": e["Provider"], "connection": e["Connection"]})
+    for k, pk in KEYS.items():
+        st.session_state[k] = p[pk]
+    st.session_state["_profile"] = p
+    st.session_state["nav"] = "Assess"
+
+
+def delete_entry(i):
+    """Button callback: remove one saved assessment and update the file."""
+    h = st.session_state["history"]
+    if 0 <= i < len(h):
+        h.pop(i)
+        save_history(h)
+
+
 ss = st.session_state
 ss.setdefault("history", load_history())
 ss.setdefault("preset", "Custom customer")
@@ -626,6 +645,15 @@ else:
                 dist += (f'<div class="brow"><div class="bl">{lab.title()}</div><div class="btrack"><div class="bfill" '
                          f'style="width:{n / mx * 100:.1f}%;background:{colors[lab]}"></div></div><div class="bval">{n}</div></div>')
             md(card(dist, "Result mix", "How many checks fell in each band"))
+        st.write("")
+        md('<div class="ui side-label">Open or delete a saved check</div>')
+        for i in reversed(range(len(hist))):
+            r = hist[i]
+            c0, c1, c2 = st.columns([6, 1.4, 1.2], vertical_alignment="center")
+            c0.markdown(f"**{r['Result'].title()}** · {r['Chance of default %']}% · "
+                        f"Score {r['Credit score']} · ₹{int(r['Income']):,} · {r['Provider']} · {r['Connection']}")
+            c1.button("View result", key=f"view_{i}", on_click=view_entry, args=(i,), use_container_width=True)
+            c2.button("Delete", key=f"del_{i}", on_click=delete_entry, args=(i,), use_container_width=True)
         st.write("")
         b1, b2 = st.columns(2)
         b1.download_button("Download history (CSV)", table.to_csv(index=False).encode("utf-8"),
