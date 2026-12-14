@@ -4,6 +4,7 @@ import html
 import joblib
 import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
 import streamlit as st
 
 # ============================================================
@@ -442,46 +443,224 @@ with tab1:
 # TAB 2: DATA INSIGHTS
 # ============================================================
 with tab2:
-    st.markdown('<div class="section-heading">📊 Training data insights</div>', unsafe_allow_html=True)
-    st.markdown('<div class="section-caption">Explore the patterns represented in your cleaned BNPL dataset.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-heading">📊 Data analytics overview</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="section-caption">A visual snapshot of customer purchases, default behaviour and risk patterns in your cleaned dataset.</div>',
+        unsafe_allow_html=True,
+    )
+
     if os.path.exists("bnpl_dataset_cleaned.csv"):
         try:
             data = pd.read_csv("bnpl_dataset_cleaned.csv")
             required = {"default_flag", "credit_score", "connection_type", "bnpl_provider"}
             missing = required.difference(data.columns)
+
             if missing:
                 st.warning("Dataset is missing columns: " + ", ".join(sorted(missing)))
+            elif data.empty:
+                st.warning("The cleaned dataset is empty.")
             else:
-                k1, k2, k3, k4 = st.columns(4)
-                k1.markdown('<div class="kpi"><div class="v">' + format(len(data), ",") + '</div><div class="l">Total purchases</div></div>', unsafe_allow_html=True)
-                k2.markdown('<div class="kpi"><div class="v">' + str(round(100 * data["default_flag"].mean(), 1)) + '%</div><div class="l">Default rate</div></div>', unsafe_allow_html=True)
-                k3.markdown('<div class="kpi"><div class="v">580</div><div class="l">Credit score threshold</div></div>', unsafe_allow_html=True)
-                k4.markdown('<div class="kpi"><div class="v">' + str(cutoff) + '</div><div class="l">Model cut-off</div></div>', unsafe_allow_html=True)
-                st.write("")
-                a, b = st.columns(2, gap="large")
-                with a:
+                total_purchases = len(data)
+                default_rate = float(data["default_flag"].mean() * 100)
+                non_default_rate = 100 - default_rate
+                unique_providers = data["bnpl_provider"].nunique()
+                high_risk_credit = int((data["credit_score"] < 580).sum())
+
+                # KPI overview cards
+                st.markdown("#### Performance snapshot")
+                k1, k2, k3, k4 = st.columns(4, gap="medium")
+                kpis = [
+                    (k1, "🛒", format(total_purchases, ","), "Total purchases", "All recorded transactions"),
+                    (k2, "⚠️", f"{default_rate:.1f}%", "Default rate", "Share marked as default"),
+                    (k3, "🏦", str(unique_providers), "BNPL providers", "Providers in this dataset"),
+                    (k4, "📉", format(high_risk_credit, ","), "Credit score < 580", "Customers below threshold"),
+                ]
+                for col, icon, value, label, note in kpis:
+                    col.markdown(
+                        '<div class="kpi" style="min-height:126px;text-align:left">'
+                        '<div style="font-size:1.05rem">' + icon + '</div>'
+                        '<div class="v" style="font-size:1.75rem;margin-top:7px">' + value + '</div>'
+                        '<div class="l" style="font-weight:800;color:#45415f">' + label + '</div>'
+                        '<div style="font-size:.70rem;color:#9699aa;margin-top:5px">' + note + '</div>'
+                        '</div>',
+                        unsafe_allow_html=True,
+                    )
+
+                st.markdown("<br>", unsafe_allow_html=True)
+                st.markdown("#### Customer risk patterns")
+
+                # Build consistent, lightweight Matplotlib charts.
+                plt.rcParams.update({
+                    "font.family": "DejaVu Sans",
+                    "font.size": 9,
+                    "axes.titlesize": 11,
+                    "axes.titleweight": "bold",
+                    "axes.labelcolor": "#73788d",
+                    "text.color": "#34324d",
+                    "xtick.color": "#777d91",
+                    "ytick.color": "#777d91",
+                })
+
+                purple = "#7059d9"
+                pink = "#c45aab"
+                teal = "#38a69a"
+                amber = "#e7a744"
+                grid = "#e9e8f2"
+
+                chart1, chart2 = st.columns(2, gap="large")
+
+                # Credit score bands
+                with chart1:
                     with st.container(border=True):
                         st.markdown("**Default rate by credit score**")
-                        groups = pd.cut(
-                            data["credit_score"], [299, 399, 499, 579, 649, 749, 850],
-                            labels=["300-399", "400-499", "500-579", "580-649", "650-749", "750-850"],
+                        score_bins = pd.cut(
+                            data["credit_score"],
+                            [299, 399, 499, 579, 649, 749, 850],
+                            labels=["300–399", "400–499", "500–579", "580–649", "650–749", "750–850"],
+                            include_lowest=True,
                         )
-                        st.bar_chart((data.groupby(groups, observed=True)["default_flag"].mean() * 100).round(1))
-                        st.caption("Observed default rate across credit-score bands.")
-                with b:
+                        score_rates = (
+                            data.assign(score_band=score_bins)
+                            .groupby("score_band", observed=False)["default_flag"]
+                            .mean().mul(100).dropna()
+                        )
+                        fig, ax = plt.subplots(figsize=(6.2, 3.45))
+                        fig.patch.set_alpha(0)
+                        ax.set_facecolor("#ffffff")
+                        bars = ax.barh(
+                            [str(x) for x in score_rates.index],
+                            score_rates.values,
+                            color=[pink if str(x).startswith(("300", "400", "500")) else purple for x in score_rates.index],
+                            height=.58,
+                        )
+                        ax.invert_yaxis()
+                        ax.set_xlabel("Default rate (%)", labelpad=8)
+                        ax.grid(axis="x", color=grid, linewidth=.8)
+                        ax.set_axisbelow(True)
+                        ax.spines[["top", "right", "left"]].set_visible(False)
+                        ax.spines["bottom"].set_color(grid)
+                        ax.tick_params(axis="y", length=0, pad=8)
+                        ax.tick_params(axis="x", length=0)
+                        ax.set_xlim(0, max(5, float(score_rates.max()) * 1.22))
+                        for bar, val in zip(bars, score_rates.values):
+                            ax.text(val + max(score_rates.max(), 1) * .025, bar.get_y() + bar.get_height()/2,
+                                    f"{val:.1f}%", va="center", fontsize=8, fontweight="bold", color="#49445f")
+                        fig.tight_layout()
+                        st.pyplot(fig, use_container_width=True)
+                        plt.close(fig)
+                        st.caption("Compare observed defaults across credit-score ranges.")
+
+                # Connection type
+                with chart2:
                     with st.container(border=True):
                         st.markdown("**Default rate by connection type**")
-                        st.bar_chart((data.groupby("connection_type")["default_flag"].mean() * 100).round(1))
-                        st.caption("Observed default rate by connection category.")
+                        connection_rates = (
+                            data.groupby("connection_type", dropna=False)["default_flag"]
+                            .mean().mul(100).sort_values(ascending=True)
+                        )
+                        fig, ax = plt.subplots(figsize=(6.2, 3.45))
+                        fig.patch.set_alpha(0)
+                        ax.set_facecolor("#ffffff")
+                        bars = ax.barh(
+                            [str(x) for x in connection_rates.index],
+                            connection_rates.values,
+                            color=[teal if str(x).upper() != "VPN" else amber for x in connection_rates.index],
+                            height=.48,
+                        )
+                        ax.set_xlabel("Default rate (%)", labelpad=8)
+                        ax.grid(axis="x", color=grid, linewidth=.8)
+                        ax.set_axisbelow(True)
+                        ax.spines[["top", "right", "left"]].set_visible(False)
+                        ax.spines["bottom"].set_color(grid)
+                        ax.tick_params(axis="y", length=0, pad=8)
+                        ax.tick_params(axis="x", length=0)
+                        ax.set_xlim(0, max(5, float(connection_rates.max()) * 1.22))
+                        for bar, val in zip(bars, connection_rates.values):
+                            ax.text(val + max(connection_rates.max(), 1) * .025, bar.get_y() + bar.get_height()/2,
+                                    f"{val:.1f}%", va="center", fontsize=8, fontweight="bold", color="#49445f")
+                        fig.tight_layout()
+                        st.pyplot(fig, use_container_width=True)
+                        plt.close(fig)
+                        st.caption("Compare default rates across the connection categories.")
+
+                # Provider performance
                 with st.container(border=True):
                     st.markdown("**Default rate by BNPL provider**")
-                    st.bar_chart((data.groupby("bnpl_provider")["default_flag"].mean() * 100).round(1))
-                    st.caption("Descriptive dataset comparison; it does not establish causation.")
-        except Exception as exc:
-            st.error(f"Could not read the cleaned dataset: {exc}")
-    else:
-        st.info("Place `bnpl_dataset_cleaned.csv` beside `app.py` to display these charts.")
+                    provider_rates = (
+                        data.groupby("bnpl_provider", dropna=False)["default_flag"]
+                        .mean().mul(100).sort_values(ascending=True)
+                    )
+                    fig, ax = plt.subplots(figsize=(10, 3.3))
+                    fig.patch.set_alpha(0)
+                    ax.set_facecolor("#ffffff")
+                    bars = ax.barh(
+                        [str(x) for x in provider_rates.index],
+                        provider_rates.values,
+                        color=[purple, pink, teal, amber][:len(provider_rates)] if len(provider_rates) <= 4
+                              else [purple] * len(provider_rates),
+                        height=.55,
+                    )
+                    ax.set_xlabel("Default rate (%)", labelpad=8)
+                    ax.grid(axis="x", color=grid, linewidth=.8)
+                    ax.set_axisbelow(True)
+                    ax.spines[["top", "right", "left"]].set_visible(False)
+                    ax.spines["bottom"].set_color(grid)
+                    ax.tick_params(axis="y", length=0, pad=8)
+                    ax.tick_params(axis="x", length=0)
+                    ax.set_xlim(0, max(5, float(provider_rates.max()) * 1.18))
+                    for bar, val in zip(bars, provider_rates.values):
+                        ax.text(val + max(provider_rates.max(), 1) * .025, bar.get_y() + bar.get_height()/2,
+                                f"{val:.1f}%", va="center", fontsize=8, fontweight="bold", color="#49445f")
+                    fig.tight_layout()
+                    st.pyplot(fig, use_container_width=True)
+                    plt.close(fig)
+                    st.caption("Provider-level comparison based on the cleaned dataset.")
 
+                # Overall outcome composition
+                st.markdown("#### Purchase outcome composition")
+                outcome_col, insight_col = st.columns([1, 1], gap="large")
+                with outcome_col:
+                    with st.container(border=True):
+                        st.markdown("**Defaults vs non-defaults**")
+                        fig, ax = plt.subplots(figsize=(5.1, 3.25))
+                        fig.patch.set_alpha(0)
+                        wedges, _ = ax.pie(
+                            [non_default_rate, default_rate],
+                            startangle=90,
+                            counterclock=False,
+                            colors=[teal, pink],
+                            wedgeprops={"width": .34, "edgecolor": "white", "linewidth": 3},
+                        )
+                        ax.text(0, .06, f"{default_rate:.1f}%", ha="center", va="center",
+                                fontsize=20, fontweight="bold", color="#302b50")
+                        ax.text(0, -.18, "Default rate", ha="center", va="center",
+                                fontsize=9, color="#85899b")
+                        ax.legend(
+                            wedges, ["Non-default", "Default"],
+                            loc="lower center", bbox_to_anchor=(.5, -.10),
+                            ncol=2, frameon=False, fontsize=8,
+                        )
+                        ax.set_aspect("equal")
+                        fig.tight_layout()
+                        st.pyplot(fig, use_container_width=True)
+                        plt.close(fig)
+                with insight_col:
+                    with st.container(border=True):
+                        st.markdown("**Dataset at a glance**")
+                        st.metric("Non-default purchases", f"{int((data['default_flag'] == 0).sum()):,}")
+                        st.metric("Default purchases", f"{int((data['default_flag'] == 1).sum()):,}")
+                        st.metric("Average credit score", f"{data['credit_score'].mean():.0f}")
+                        st.caption("These are descriptive statistics from the uploaded cleaned dataset.")
+
+                st.caption(
+                    "Note: These charts describe patterns in the sample dataset. "
+                    "They do not establish causation or guarantee future customer behaviour."
+                )
+
+        except Exception as exc:
+            st.error(f"Could not read or visualize the cleaned dataset: {exc}")
+    else:
+        st.info("Place `bnpl_dataset_cleaned.csv` beside `app.py` to display these analytics.")
 # ============================================================
 # TAB 3: HISTORY
 # ============================================================
