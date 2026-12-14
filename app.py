@@ -1,5 +1,6 @@
 import os
 import html
+import math
 import joblib
 import numpy as np
 import pandas as pd
@@ -20,9 +21,9 @@ st.set_page_config(
 )
 
 # ---------- Design tokens ----------
-INK, MUTED, PAPER, CARD = "#14221F", "#5E6D69", "#F2F5F3", "#FFFFFF"
-TEAL, SAFE, WATCH, RISK = "#0F5C5A", "#1F8A5B", "#D18A06", "#C5372F"
-LINE = "#DDE5E1"
+INK, MUTED, PAPER, CARD = "#1E2347", "#8088A6", "#F6F7FD", "#FFFFFF"
+TEAL, SAFE, WATCH, RISK = "#3A30B5", "#22A06B", "#F2A33A", "#F0412F"  # TEAL = primary indigo
+LINE = "#E8EAF5"
 
 # ---------- Load saved model ----------
 @st.cache_resource
@@ -109,73 +110,88 @@ st.session_state.setdefault("last", None)
 # ---------- Styling ----------
 st.markdown(f"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-html, body, [class*="css"], .stApp {{ font-family: 'Figtree', sans-serif; color: {INK}; }}
-.stApp {{ background: {PAPER}; }}
-.block-container {{ max-width: 1360px; padding-top: 1.2rem; padding-bottom: 3rem; }}
-#MainMenu, footer {{ visibility: hidden; }}
-[data-testid="stHeader"] {{ background: transparent; }}
-[data-testid="stSidebar"] {{ background: {CARD}; border-right: 1px solid {LINE}; }}
+html, body, [class*="css"], .stApp {{ font-family:'Plus Jakarta Sans',sans-serif; color:{INK}; }}
+.stApp {{ background:linear-gradient(160deg,#D6E8F6 0%,#E6F0FA 55%,#DCEAF7 100%); }}
+.block-container {{ max-width:1320px; margin-top:18px; padding:1.6rem 2rem 2.6rem;
+  background:{PAPER}; border-radius:28px; box-shadow:0 24px 60px rgba(58,48,181,.10); }}
+#MainMenu, footer {{ visibility:hidden; }}
+[data-testid="stHeader"] {{ background:transparent; }}
+h1,h2,h3,p,label,span,div {{ font-family:'Plus Jakarta Sans',sans-serif; }}
+.stMarkdown p, [data-testid="stWidgetLabel"] p, [data-testid="stCaptionContainer"] {{ color:{INK}; }}
+[data-testid="stCaptionContainer"] {{ color:{MUTED}; }}
 
-h1, h2, h3, .display {{ font-family: 'Bricolage Grotesque', sans-serif !important; letter-spacing: -.01em; }}
+/* Sidebar: indigo rail like the reference */
+[data-testid="stSidebar"] {{ background:linear-gradient(180deg,#3F35BC 0%,#3329A2 100%);
+  border-radius:0 28px 28px 0; border:0; }}
+[data-testid="stSidebar"] .stMarkdown p, [data-testid="stSidebar"] h3,
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p,
+[data-testid="stSidebar"] [data-testid="stRadio"] p,
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {{ color:#fff !important; }}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {{ opacity:.75; }}
+[data-testid="stSidebar"] hr {{ border-color:rgba(255,255,255,.18); }}
+.side-note {{ background:rgba(255,255,255,.12); border-radius:14px; padding:12px 14px;
+  color:#fff; font-size:.82rem; line-height:1.45; }}
 
-/* Top bar */
-.topbar {{ display:flex; align-items:center; justify-content:space-between; gap:16px;
-  flex-wrap:wrap; padding:6px 0 18px; }}
-.topbar h1 {{ font-size: 1.9rem; font-weight:800; margin:0; color:{INK}; }}
-.topbar .sub {{ color:{MUTED}; font-size:.95rem; margin-top:2px; }}
+/* Inputs */
+[data-baseweb="input"], [data-baseweb="input"] > div, [data-baseweb="select"] > div {{
+  background:#F4F5FC !important; border-color:{LINE} !important; border-radius:12px !important; }}
+[data-baseweb="input"] input, [data-baseweb="select"] * {{ color:{INK} !important; }}
+
+/* Header */
+.topbar {{ display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; padding:2px 0 14px; }}
+.topbar h1 {{ font-size:1.7rem; font-weight:800; margin:0; color:{INK}; }}
+.topbar .sub {{ color:{MUTED}; font-size:.92rem; margin-top:2px; }}
 .chips {{ display:flex; gap:8px; flex-wrap:wrap; }}
-.chip {{ border:1px solid {LINE}; background:{CARD}; border-radius:999px; padding:6px 13px;
-  font-size:.82rem; font-weight:600; color:{INK}; }}
+.chip {{ background:#fff; border-radius:999px; padding:8px 14px; font-size:.8rem; font-weight:600;
+  box-shadow:0 4px 14px rgba(58,48,181,.07); }}
 .chip b {{ color:{TEAL}; }}
+.h2 {{ font-size:1.1rem; font-weight:800; margin:4px 0 2px; }}
+.cap {{ color:{MUTED}; font-size:.86rem; margin-bottom:12px; }}
 
-/* Section headings */
-.h2 {{ font-family:'Bricolage Grotesque',sans-serif; font-size:1.2rem; font-weight:700; margin:4px 0 2px; }}
-.cap {{ color:{MUTED}; font-size:.88rem; margin-bottom:12px; }}
+/* Cards */
+div[data-testid="stVerticalBlockBorderWrapper"] {{ background:#fff; border:0 !important; border-radius:20px !important;
+  box-shadow:0 8px 28px rgba(58,48,181,.07); }}
+div[data-testid="stMetric"] {{ background:#fff; border-radius:16px; padding:14px 18px; box-shadow:0 8px 28px rgba(58,48,181,.07); }}
+div[data-testid="stMetricLabel"] p {{ color:{MUTED}; }}
+div[data-testid="stMetricValue"] {{ font-weight:800; color:{INK}; }}
 
-/* Containers */
-div[data-testid="stVerticalBlockBorderWrapper"] {{
-  background:{CARD}; border:1px solid {LINE} !important; border-radius:14px !important; box-shadow:none; }}
-div[data-testid="stMetric"] {{ background:{CARD}; border:1px solid {LINE}; border-radius:12px; padding:14px 16px; }}
-div[data-testid="stMetricLabel"] {{ color:{MUTED}; }}
-div[data-testid="stMetricValue"] {{ font-family:'Bricolage Grotesque',sans-serif; font-weight:800; }}
-
-/* KPI strip */
-.kpi {{ background:{CARD}; border:1px solid {LINE}; border-radius:14px; padding:16px 18px; height:100%; }}
+.kpi {{ background:#fff; border-radius:20px; padding:18px 20px; height:100%; box-shadow:0 8px 28px rgba(58,48,181,.07);
+  position:relative; overflow:hidden; }}
 .kpi .l {{ color:{MUTED}; font-size:.82rem; font-weight:600; }}
-.kpi .v {{ font-family:'Bricolage Grotesque',sans-serif; font-size:2rem; font-weight:800; line-height:1.15; margin-top:4px; }}
+.kpi .v {{ font-size:2rem; font-weight:800; line-height:1.15; margin-top:6px; }}
 .kpi .n {{ color:{MUTED}; font-size:.78rem; margin-top:2px; }}
+.kpi.red {{ background:{RISK}; box-shadow:0 14px 30px rgba(240,65,47,.28); }}
+.kpi.red .l, .kpi.red .n, .kpi.red .v {{ color:#fff; }}
+.kpi svg {{ position:absolute; right:16px; top:18px; }}
 
-/* Verdict card */
-.verdict {{ border-radius:16px; padding:24px 26px; border:1px solid; }}
-.verdict.low  {{ background:#EAF6F0; border-color:#B7DEC9; }}
-.verdict.mid  {{ background:#FDF4E0; border-color:#EBD08F; }}
-.verdict.high {{ background:#FBEAE8; border-color:#EDB5B0; }}
-.verdict .state {{ font-weight:700; font-size:.95rem; display:flex; align-items:center; gap:8px; }}
-.dot {{ width:10px; height:10px; border-radius:50%; display:inline-block; }}
-.verdict .pct {{ font-family:'Bricolage Grotesque',sans-serif; font-size:4.2rem; font-weight:800; line-height:1; margin:10px 0 4px; }}
-.verdict .pct small {{ font-size:1.4rem; font-weight:700; color:{MUTED}; }}
-.verdict .adv {{ font-size:1.02rem; font-weight:500; }}
-.verdict .meta {{ color:{MUTED}; font-size:.82rem; margin-top:12px; }}
+/* Verdict */
+.verdict {{ background:#fff; border-radius:22px; padding:24px 26px; box-shadow:0 8px 28px rgba(58,48,181,.08); }}
+.vtop {{ display:flex; align-items:center; gap:24px; flex-wrap:wrap; }}
+.badge {{ display:inline-block; padding:6px 14px; border-radius:999px; font-weight:700; font-size:.85rem; color:#fff; }}
+.badge.low {{ background:{SAFE}; }} .badge.mid {{ background:{WATCH}; }} .badge.high {{ background:{RISK}; }}
+.verdict .adv {{ font-size:1.12rem; font-weight:700; margin-top:12px; max-width:320px; }}
+.verdict .meta {{ color:{MUTED}; font-size:.82rem; margin-top:6px; }}
 
-/* Factors */
-.factor {{ display:flex; gap:11px; align-items:flex-start; padding:11px 14px; border-radius:11px;
-  border:1px solid {LINE}; background:{CARD}; margin-bottom:8px; font-size:.92rem; }}
-.factor i {{ width:8px; height:8px; border-radius:50%; margin-top:7px; flex:none; }}
+.factor {{ display:flex; gap:11px; align-items:flex-start; padding:12px 14px; border-radius:14px; background:#fff;
+  margin-bottom:8px; font-size:.9rem; box-shadow:0 4px 16px rgba(58,48,181,.06); }}
+.factor i {{ width:9px; height:9px; border-radius:50%; margin-top:6px; flex:none; }}
 
-/* Buttons & tabs */
-.stButton > button[kind="primary"] {{ background:{TEAL}; border:0; color:#fff; border-radius:10px;
-  min-height:46px; font-weight:700; }}
-.stButton > button[kind="primary"]:hover {{ background:#0B4846; }}
-.stButton > button {{ border-radius:10px; }}
-.stTabs [data-baseweb="tab-list"] {{ gap:6px; border-bottom:1px solid {LINE}; }}
-.stTabs [data-baseweb="tab"] {{ font-weight:700; padding:10px 16px; }}
-.stTabs [aria-selected="true"] {{ color:{TEAL}; }}
-.foot {{ text-align:center; color:#8A9893; font-size:.8rem; margin-top:34px; }}
+/* Buttons and tabs */
+.stButton > button[kind="primary"] {{ background:{TEAL}; border:0; color:#fff; border-radius:999px; min-height:48px;
+  font-weight:700; box-shadow:0 10px 22px rgba(58,48,181,.28); }}
+.stButton > button[kind="primary"]:hover {{ background:#2E258F; color:#fff; }}
+.stButton > button, .stDownloadButton > button {{ border-radius:999px; }}
+.stTabs [data-baseweb="tab-list"] {{ gap:6px; border-bottom:0; background:#fff; padding:6px; border-radius:999px;
+  width:fit-content; box-shadow:0 4px 16px rgba(58,48,181,.06); }}
+.stTabs [data-baseweb="tab"] {{ border-radius:999px; padding:8px 20px; font-weight:700; color:{MUTED}; height:auto; }}
+.stTabs [aria-selected="true"] {{ background:{TEAL}; color:#fff; }}
+.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {{ display:none; }}
+.foot {{ text-align:center; color:{MUTED}; font-size:.8rem; margin-top:30px; }}
 
 @media (prefers-reduced-motion: reduce) {{ * {{ animation:none !important; transition:none !important; }} }}
-@media (max-width:700px) {{ .verdict .pct {{ font-size:3.2rem; }} .topbar h1 {{ font-size:1.5rem; }} }}
+@media (max-width:700px) {{ .block-container {{ padding:1rem; border-radius:18px; }} .topbar h1 {{ font-size:1.4rem; }} }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -236,7 +252,7 @@ with st.sidebar:
     st.divider()
     st.caption(f"Model: {model_name}")
     st.caption(f"Decision cut-off: {cutoff}")
-    st.warning("Prototype trained on sample data. Use it to support a decision, not to make one.")
+    st.markdown('<div class="side-note">Prototype trained on sample data. Use it to support a decision, not to make one.</div>', unsafe_allow_html=True)
 
 # ---------- Top bar ----------
 st.markdown(
@@ -301,32 +317,42 @@ with tab1:
             percent = round(100 * score, 1)
             label, css, colour, advice = band(score)
 
-            # Linear risk meter with the three bands and the cut-off.
+            # Ring gauge (true probability) plus a band meter with the cut-off.
+            R = 54
+            C = 2 * math.pi * R
+            frac = min(max(score, 0.0), 1.0)
+            ring = (
+                '<svg width="150" height="150" viewBox="0 0 140 140" role="img" aria-label="Default probability">'
+                f'<circle cx="70" cy="70" r="{R}" fill="none" stroke="{LINE}" stroke-width="13"/>'
+                f'<circle cx="70" cy="70" r="{R}" fill="none" stroke="{colour}" stroke-width="13" stroke-linecap="round" '
+                f'stroke-dasharray="{frac * C:.1f} {C:.1f}" transform="rotate(-90 70 70)"/>'
+                f'<text x="70" y="72" text-anchor="middle" font-size="28" font-weight="800" fill="{INK}">{percent}%</text>'
+                f'<text x="70" y="92" text-anchor="middle" font-size="10" fill="{MUTED}">chance of default</text>'
+                '</svg>'
+            )
             top = max(cutoff * 2, score * 1.12, 0.1)
             pos = lambda v: min(max(v / top, 0), 1) * 100
             p_low, p_cut, p_me = pos(cutoff / 2), pos(cutoff), pos(score)
-            lab = lambda p: min(max(p, 6), 94)
+            lab = lambda p: min(max(p, 7), 93)
             meter = (
-                '<svg width="100%" height="78" role="img" aria-label="Risk meter">'
-                f'<rect x="0" y="36" width="{p_low:.1f}%" height="12" rx="6" fill="{SAFE}" opacity=".85"/>'
-                f'<rect x="{p_low:.1f}%" y="36" width="{p_cut - p_low:.1f}%" height="12" fill="{WATCH}" opacity=".85"/>'
-                f'<rect x="{p_cut:.1f}%" y="36" width="{100 - p_cut:.1f}%" height="12" rx="6" fill="{RISK}" opacity=".85"/>'
-                f'<line x1="{p_cut:.1f}%" x2="{p_cut:.1f}%" y1="30" y2="54" stroke="{INK}" stroke-width="2" stroke-dasharray="3 3"/>'
-                f'<line x1="{p_me:.1f}%" x2="{p_me:.1f}%" y1="22" y2="62" stroke="{INK}" stroke-width="4" stroke-linecap="round"/>'
-                f'<circle cx="{p_me:.1f}%" cy="42" r="7" fill="#fff" stroke="{INK}" stroke-width="3"/>'
+                '<svg width="100%" height="74" role="img" aria-label="Risk bands">'
+                f'<rect x="0" y="30" width="{p_low:.1f}%" height="12" rx="6" fill="{SAFE}"/>'
+                f'<rect x="{p_low:.1f}%" y="30" width="{p_cut - p_low:.1f}%" height="12" fill="{WATCH}"/>'
+                f'<rect x="{p_cut:.1f}%" y="30" width="{100 - p_cut:.1f}%" height="12" rx="6" fill="{RISK}"/>'
+                f'<line x1="{p_cut:.1f}%" x2="{p_cut:.1f}%" y1="26" y2="48" stroke="{INK}" stroke-width="2" stroke-dasharray="3 3"/>'
+                f'<circle cx="{p_me:.1f}%" cy="36" r="8" fill="#fff" stroke="{INK}" stroke-width="3.5"/>'
                 f'<text x="{lab(p_me):.1f}%" y="14" text-anchor="middle" font-size="12" font-weight="700" fill="{INK}">This customer</text>'
-                f'<text x="{lab(p_cut):.1f}%" y="76" text-anchor="middle" font-size="11" fill="{MUTED}">Cut-off {cutoff}</text>'
-                f'<text x="0" y="76" font-size="11" fill="{MUTED}">0%</text>'
+                f'<text x="{lab(p_cut):.1f}%" y="68" text-anchor="middle" font-size="11" fill="{MUTED}">Cut-off {cutoff}</text>'
+                f'<text x="0" y="68" font-size="11" fill="{MUTED}">0%</text>'
                 '</svg>'
             )
             st.markdown('<div class="h2">Result</div>', unsafe_allow_html=True)
             st.markdown(
-                f'<div class="verdict {css}">'
-                f'<div class="state"><span class="dot" style="background:{colour}"></span>{label}</div>'
-                f'<div class="pct">{percent}<small>% chance of default</small></div>'
+                '<div class="verdict"><div class="vtop">' + ring +
+                f'<div><span class="badge {css}">{label}</span>'
                 f'<div class="adv">{esc(advice)}</div>'
-                f'<div style="margin-top:14px">{meter}</div>'
-                '</div>',
+                f'<div class="meta">Decision cut-off {cutoff}</div></div></div>'
+                f'<div style="margin-top:16px">{meter}</div></div>',
                 unsafe_allow_html=True,
             )
 
@@ -423,14 +449,20 @@ with tab2:
                 n_def = int((data["default_flag"] == 1).sum())
                 low_credit = int((data["credit_score"] < 580).sum())
 
+                trend = data.groupby(pd.cut(data["credit_score"], 6), observed=True)["default_flag"].mean().values
+                lo, hi = float(trend.min()), float(trend.max())
+                pts = " ".join(f"{i * 100 / max(len(trend) - 1, 1):.0f},{34 - 30 * (v - lo) / ((hi - lo) or 1):.0f}"
+                               for i, v in enumerate(trend))
+                spark = ('<svg width="100" height="38" viewBox="0 0 100 38"><polyline points="' + pts +
+                         '" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>')
                 kpis = [
-                    ("Purchases", f"{len(data):,}", "All recorded transactions"),
-                    ("Default rate", f"{overall:.1f}%", f"{n_def:,} defaulted purchases"),
-                    ("Average credit score", f"{data['credit_score'].mean():.0f}", "Across all customers"),
-                    ("Credit score below 580", f"{low_credit:,}", f"{100 * low_credit / len(data):.1f}% of purchases"),
+                    ("Purchases", f"{len(data):,}", "All recorded transactions", "", ""),
+                    ("Default rate", f"{overall:.1f}%", f"{n_def:,} defaulted purchases", "red", spark),
+                    ("Average credit score", f"{data['credit_score'].mean():.0f}", "Across all customers", "", ""),
+                    ("Credit score below 580", f"{low_credit:,}", f"{100 * low_credit / len(data):.1f}% of purchases", "", ""),
                 ]
-                for col, (l, v, n) in zip(st.columns(4, gap="medium"), kpis):
-                    col.markdown(f'<div class="kpi"><div class="l">{l}</div><div class="v">{v}</div>'
+                for col, (l, v, n, cls, extra) in zip(st.columns(4, gap="medium"), kpis):
+                    col.markdown(f'<div class="kpi {cls}">{extra}<div class="l">{l}</div><div class="v">{v}</div>'
                                  f'<div class="n">{n}</div></div>', unsafe_allow_html=True)
                 st.write("")
 
@@ -473,7 +505,7 @@ with tab2:
                             y=alt.Y("band:N", sort=bands, title=None))
                         rect = base.mark_rect(cornerRadius=4, stroke="#fff", strokeWidth=2).encode(
                             color=alt.Color("rate:Q", title="Default %",
-                                            scale=alt.Scale(range=["#E6F1EE", "#F3C9A0", RISK])),
+                                            scale=alt.Scale(range=["#EEF0FD", "#F7B9B0", RISK])),
                             tooltip=[alt.Tooltip("band:N", title="Credit band"),
                                      alt.Tooltip("conn:N", title="Connection"),
                                      alt.Tooltip("rate:Q", title="Default %", format=".1f"),
