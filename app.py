@@ -15,7 +15,7 @@ st.set_page_config(page_title="BNPL Risk Desk", page_icon="💳", layout="wide",
                    initial_sidebar_state="expanded")
 
 # ---------- Design tokens ----------
-INK, MUTED, BG, LINE = "#1B2040", "#7B83A3", "#EEF2FB", "#E7EAF6"
+INK, MUTED, BG, LINE = "#121735", "#565F82", "#E9EEFA", "#DCE1F2"
 PRI, PRI2 = "#4F46E5", "#8B5CF6"
 SAFE, WATCH, RISK = "#10B981", "#F59E0B", "#EF4444"
 GRAD = {"low": ("#0E9F8E", "#34D399"), "mid": ("#F59E0B", "#FB923C"), "high": ("#EF4444", "#FF7A59")}
@@ -103,7 +103,7 @@ def ring(frac, label, sub, size=150, fg="#fff", track="rgba(255,255,255,.28)", t
             f'<circle cx="70" cy="70" r="{R}" fill="none" stroke="{fg}" stroke-width="13" stroke-linecap="round" '
             f'stroke-dasharray="{frac * C:.1f} {C:.1f}" transform="rotate(-90 70 70)"/>'
             f'<text x="70" y="74" text-anchor="middle" font-size="28" font-weight="800" fill="{txt}">{label}</text>'
-            f'<text x="70" y="92" text-anchor="middle" font-size="9.5" fill="{txt}" opacity=".85">{esc(sub)}</text></svg>')
+            f'<text x="70" y="92" text-anchor="middle" font-size="10.5" font-weight="600" fill="{txt}" opacity=".95">{esc(sub)}</text></svg>')
 
 
 def bar_rows(df, key, overall, order=None):
@@ -139,8 +139,8 @@ def col_chart(labels, vals, overall, w=620, h=250):
         x, y = pl + i * bw + bw * .17, h - pb - bh
         fill = "url(#gr)" if v > overall else "url(#gi)"
         out += (f'<rect x="{x:.1f}" y="{y:.1f}" width="{bw * .66:.1f}" height="{max(bh, 2):.1f}" rx="9" fill="{fill}"/>'
-                f'<text x="{x + bw * .33:.1f}" y="{y - 8:.1f}" text-anchor="middle" font-size="13" font-weight="800" fill="{INK}">{v:.1f}%</text>'
-                f'<text x="{x + bw * .33:.1f}" y="{h - 12}" text-anchor="middle" font-size="12" fill="{MUTED}">{esc(l)}</text>')
+                f'<text x="{x + bw * .33:.1f}" y="{y - 8:.1f}" text-anchor="middle" font-size="16" font-weight="800" fill="{INK}">{v:.1f}%</text>'
+                f'<text x="{x + bw * .33:.1f}" y="{h - 12}" text-anchor="middle" font-size="14" fill="{MUTED}">{esc(l)}</text>')
     return out + "</svg>"
 
 
@@ -322,6 +322,45 @@ button[data-testid="stBaseButton-secondary"] *, button[kind="secondary"] * { col
 .rpill { color:#fff !important; font-weight:800; font-size:.72rem; padding:4px 10px; border-radius:999px; }
 .empty { text-align:center; padding:34px 10px; color:__MUTED__; font-size:.92rem; }
 .note { color:__MUTED__; font-size:.78rem; margin-top:14px; line-height:1.5; }
+
+/* ---- Typography and spacing pass ---- */
+html, body, .stApp { -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+.ui { font-size:15px; line-height:1.5; }
+.ui, .ui * { font-family:'Plus Jakarta Sans','Inter','Segoe UI',system-ui,-apple-system,sans-serif !important; }
+.ui svg text { font-family:inherit !important; }
+[data-testid="stMain"] [data-testid="stVerticalBlock"] { gap:1.25rem; }
+[data-testid="stMain"] [data-testid="stHorizontalBlock"] { gap:1.5rem; }
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap:1.1rem; }
+
+.top .t { font-size:2.1rem; } .top .s { font-size:1rem; margin-top:8px; }
+.chip { font-size:.86rem; padding:9px 16px; border:1px solid __LINE__; }
+.card { padding:26px 28px; border:1px solid __LINE__; box-shadow:0 12px 32px rgba(40,50,120,.08); }
+.card .ct { font-size:1.12rem; font-weight:800; letter-spacing:-.01em; }
+.card .cs { font-size:.9rem; margin:4px 0 20px; }
+.kpi { padding:24px 26px; border:1px solid __LINE__; }
+.kpi .l { font-size:.9rem; font-weight:700; } .kpi .v { font-size:2.2rem; } .kpi .n { font-size:.84rem; margin-top:6px; }
+
+.hero .adv { font-size:1.7rem; } .badge-g { font-size:.88rem; padding:7px 16px; }
+.stat { padding:12px 18px; } .stat .k { font-size:.8rem; } .stat .v { font-size:1.2rem; }
+.meter-l, .meter .tick span { font-size:.8rem; }
+
+.kv { padding:15px 0; font-size:.98rem; } .kv .k { font-weight:600; }
+.driver { padding:15px 18px; gap:14px; font-size:.96rem; line-height:1.5; margin-bottom:10px; }
+.brow { grid-template-columns:112px 1fr 60px; margin:16px 0; font-size:.95rem; gap:14px; }
+.wrow { grid-template-columns:150px 1fr 60px 64px; margin:16px 0; font-size:.95rem; gap:14px; }
+.btrack { height:14px; } .bval { font-size:.98rem; }
+.legend { font-size:.84rem; margin-top:14px; gap:22px; }
+.hh { font-size:.82rem; } .hr { font-size:.84rem; } .hc { font-size:.9rem; padding:14px 2px; }
+.tbl { font-size:.95rem; } .tbl th { font-size:.84rem; padding:12px 14px; } .tbl td { padding:14px; }
+.tier { font-size:.78rem; } .dchip { font-size:.8rem; } .rpill { font-size:.78rem; }
+.note { font-size:.84rem; line-height:1.6; } .empty { font-size:1rem; }
+
+.brand b { font-size:1.15rem; } .brand span { font-size:.82rem; }
+.side-label { font-size:.82rem; margin:22px 0 8px; }
+.model-card .k { font-size:.8rem; } .model-card .v { font-size:1.05rem; }
+[data-testid="stWidgetLabel"] p { font-size:.92rem !important; font-weight:700 !important; }
+[data-testid="stSidebar"] label[data-baseweb="radio"] p { font-size:1rem; }
+[data-testid="stSidebar"] [data-testid="stSliderTickBarMin"], [data-testid="stSidebar"] [data-testid="stSliderTickBarMax"] { font-size:.8rem; }
 
 @media (max-width:760px) { .block-container { padding:1rem !important; } .top .t { font-size:1.5rem; }
   .brow, .wrow { grid-template-columns:80px 1fr 48px; } .wrow .dchip { display:none; } }
