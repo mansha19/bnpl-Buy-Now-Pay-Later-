@@ -1,4 +1,5 @@
 import os
+import json
 import html
 import math
 import joblib
@@ -206,8 +207,30 @@ def apply_preset():
         st.session_state[k] = p[pk]
 
 
+# ---------- Permanent history (saved to disk, survives closing Streamlit) ----------
+HISTORY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "history.json")
+
+
+def load_history():
+    """Read saved assessments from disk. Returns [] if the file is missing or damaged."""
+    try:
+        with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return []
+
+
+def save_history(items):
+    """Write history to disk safely (temp file first, then replace)."""
+    tmp = HISTORY_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(items, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, HISTORY_FILE)
+
+
 ss = st.session_state
-ss.setdefault("history", [])
+ss.setdefault("history", load_history())
 ss.setdefault("preset", "Custom customer")
 prof = ss.setdefault("_profile", fix(PRESETS["Custom customer"]))
 for k, pk in KEYS.items():
@@ -386,6 +409,7 @@ if page == "Assess":
         ss["history"].append({"Credit score": p["credit"], "Income": p["income"], "Checkout (s)": p["checkout"],
                               "Provider": p["provider"], "Connection": p["connection"],
                               "Chance of default %": percent, "Result": label.upper()})
+        save_history(ss["history"])
         st.toast("Saved to history", icon="✅")
 
     # Hero
@@ -560,14 +584,14 @@ elif page == "Portfolio":
 # PAGE: HISTORY
 # ============================================================
 else:
-    top("Assessment history", "Customers you saved during this session.")
+    top("Assessment history", "Customers you saved. Stored permanently in history.json.")
     hist = ss["history"]
     if not hist:
         md(card('<div class="empty">Nothing saved yet.<br>Open <b>Assess customer</b>, set a profile and select <b>Save to history</b>.</div>'))
     else:
         table = pd.DataFrame(hist)
         n_high = int((table["Result"] == "HIGH RISK").sum())
-        ks = [("Saved checks", f"{len(table)}", "This session", ""),
+        ks = [("Saved checks", f"{len(table)}", "All time", ""),
               ("High-risk results", f"{n_high}", "Above the cut-off", "red"),
               ("Average chance of default", f'{table["Chance of default %"].mean():.1f}%', "Across saved checks", "")]
         for col, (l, v, n, cls) in zip(st.columns(3, gap="medium"), ks):
@@ -608,6 +632,7 @@ else:
                            "bnpl_checks.csv", "text/csv", use_container_width=True)
         if b2.button("Clear history", use_container_width=True):
             ss["history"] = []
+            save_history(ss["history"])
             st.rerun()
 
 md('<div class="ui note" style="text-align:center;margin-top:26px">BNPL Risk Desk · Prototype on sample data. '
