@@ -2,7 +2,7 @@
 
 A machine learning project that predicts whether a **Buy Now Pay Later (BNPL)** customer is likely to **default** (not pay back), using purchase and customer details.
 
-🔗 **Live app:** https://bnpl-buy-now-pay-later.streamlit.app/
+🔗 **Live app:** [Open BNPL Risk Desk](https://bnpl-buy-now-pay-later.streamlit.app/)
 
 > ⚠️ The dataset is computer-generated sample data, not real customer data. Predictions are only risk scores, not final decisions.
 
@@ -160,9 +160,7 @@ Keep the CSV files in the same folder as the notebook. The notebook reads `bnpl_
 
 ## 🖥️ Streamlit App (BNPL Risk Desk)
 
-Live version: https://bnpl-buy-now-pay-later.streamlit.app/
-
-After `bnpl_model.joblib` exists, run it on your computer:
+You can use the online version through the live app link at the top, or run it on your computer once `bnpl_model.joblib` exists:
 
 ```bash
 streamlit run app.py
@@ -190,6 +188,6 @@ Keep `bnpl_dataset_cleaned.csv` in the same folder to see the Portfolio insights
 
 ## Contribution
 
-- Astha Pitambarwale (https://github.com/AsthaPitambarwale)
-- Mansha Manglani (https://github.com/mansha19)
-- Vivek Sanap (https://github.com/viveksanap04)
+- [Astha Pitambarwale](https://github.com/AsthaPitambarwale)
+- [Mansha Manglani](https://github.com/mansha19)
+- [Vivek Sanap](https://github.com/viveksanap04)
