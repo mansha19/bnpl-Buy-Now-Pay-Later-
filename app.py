@@ -544,34 +544,39 @@ elif page == "Portfolio":
                                                      labels=bands, include_lowest=True))
                 band_df = grouped_rate(data, "score_band").set_index("score_band").reindex(bands).dropna().reset_index()
 
-                a1, a2 = st.columns([3, 2], gap="large")
+                # Heatmap (credit score x connection)
+                hm = (data.groupby(["score_band", "connection_type"], observed=True)["default_flag"].mean() * 100).unstack()
+                hm = hm.reindex(bands).dropna(how="all")
+                mxv = float(np.nanmax(hm.values)) or 1
+                grid = f'<div class="heat" style="grid-template-columns:78px repeat({len(hm.columns)},1fr)"><div></div>'
+                grid += "".join(f'<div class="hh">{esc(c)}</div>' for c in hm.columns)
+                for b, row in hm.iterrows():
+                    grid += f'<div class="hr">{esc(b)}</div>'
+                    for v in row.values:
+                        if pd.isna(v):
+                            grid += f'<div class="hc" style="background:{SOFT};color:{MUTED}">–</div>'
+                        else:
+                            t = v / mxv
+                            grid += (f'<div class="hc" style="background:{mix(HEAT0, "#EF4444", t)};'
+                                     f'color:{"#fff" if t > .55 else INK}">{v:.1f}%</div>')
+                grid += "</div>"
+
+                # Row 1: credit score chart + credit score x connection heatmap
+                a1, a2 = st.columns(2, gap="large")
                 with a1:
                     md(card(col_chart(band_df["score_band"].tolist(), band_df["rate"].tolist(), overall) + legend(overall),
                             "Default rate by credit score", "Lower scores default far more often"))
                 with a2:
-                    md(card(bar_rows(grouped_rate(data, "connection_type"), "connection_type", overall) + legend(overall),
-                            "By connection type", "VPN and mobile compared with WiFi"))
+                    md(card(grid, "Credit score and connection together", "Default rate for each combination"))
 
-                b1, b2 = st.columns([2, 3], gap="large")
+                # Row 2: BNPL provider + connection type
+                b1, b2 = st.columns(2, gap="large")
                 with b1:
                     md(card(bar_rows(grouped_rate(data, "bnpl_provider"), "bnpl_provider", overall) + legend(overall),
                             "By BNPL provider", "Provider-level default rate"))
                 with b2:
-                    hm = (data.groupby(["score_band", "connection_type"], observed=True)["default_flag"].mean() * 100).unstack()
-                    hm = hm.reindex(bands).dropna(how="all")
-                    mxv = float(np.nanmax(hm.values)) or 1
-                    grid = f'<div class="heat" style="grid-template-columns:78px repeat({len(hm.columns)},1fr)"><div></div>'
-                    grid += "".join(f'<div class="hh">{esc(c)}</div>' for c in hm.columns)
-                    for b, row in hm.iterrows():
-                        grid += f'<div class="hr">{esc(b)}</div>'
-                        for v in row.values:
-                            if pd.isna(v):
-                                grid += f'<div class="hc" style="background:{SOFT};color:{MUTED}">–</div>'
-                            else:
-                                t = v / mxv
-                                grid += (f'<div class="hc" style="background:{mix(HEAT0, "#EF4444", t)};'
-                                         f'color:{"#fff" if t > .55 else INK}">{v:.1f}%</div>')
-                    md(card(grid + "</div>", "Credit score and connection together", "Default rate for each combination"))
+                    md(card(bar_rows(grouped_rate(data, "connection_type"), "connection_type", overall) + legend(overall),
+                            "By connection type", "VPN and mobile compared with WiFi"))
 
                 if "checkout_time_seconds" in data.columns:
                     tb = ["1–15 s", "16–30 s", "31–60 s", "61–120 s", "121+ s"]
