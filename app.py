@@ -190,6 +190,28 @@ div[data-testid="stMetricValue"] {{ font-weight:800; color:{INK}; }}
 .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {{ display:none; }}
 .foot {{ text-align:center; color:{MUTED}; font-size:.8rem; margin-top:30px; }}
 
+/* ---- Hard overrides: readable text in any Streamlit theme ---- */
+:root, .stApp {{ color-scheme: light !important; }}
+[data-testid="stMain"] :is(p,label,span,li,h1,h2,h3,h4,h5,small,strong,b,em) {{ color:{INK} !important; }}
+[data-testid="stMain"] .cap, [data-testid="stMain"] .topbar .sub, [data-testid="stMain"] .kpi .l,
+[data-testid="stMain"] .kpi .n, [data-testid="stMain"] .verdict .meta, [data-testid="stMain"] .foot,
+[data-testid="stMain"] [data-testid="stCaptionContainer"] *,
+[data-testid="stMain"] [data-testid="stMetricLabel"] *,
+[data-testid="stMain"] [data-testid="stSliderTickBarMin"], [data-testid="stMain"] [data-testid="stSliderTickBarMax"],
+[data-testid="stMain"] .stTabs [data-baseweb="tab"] * {{ color:{MUTED} !important; }}
+[data-testid="stMain"] .chip b, [data-testid="stMain"] [data-testid="stSliderThumbValue"] {{ color:{TEAL} !important; }}
+[data-testid="stMain"] .kpi.red *, [data-testid="stMain"] .badge,
+[data-testid="stMain"] .stTabs [aria-selected="true"] *,
+[data-testid="stMain"] .stButton > button[kind="primary"] * {{ color:#fff !important; }}
+[data-testid="stMain"] .kpi.red .l, [data-testid="stMain"] .kpi.red .n {{ opacity:.9; }}
+[data-testid="stSidebar"] :is(p,label,span,h1,h2,h3,li,strong) {{ color:#fff !important; }}
+[data-testid="stSidebar"] .side-note {{ color:#fff !important; }}
+[data-baseweb="popover"], [data-baseweb="popover"] [data-baseweb="menu"], [data-baseweb="popover"] ul {{ background:#fff !important; }}
+[data-baseweb="popover"] :is(li,span,div,p) {{ color:{INK} !important; }}
+[data-testid="stAlert"], [data-testid="stAlert"] > div {{ background:#EEF0FD !important; border-radius:14px; }}
+[data-testid="stAlert"] * {{ color:{INK} !important; }}
+[data-testid="stMain"] [role="slider"] {{ background:{TEAL} !important; }}
+[data-testid="stExpander"] details, [data-testid="stExpander"] summary {{ background:#fff !important; border-radius:14px; }}
 @media (prefers-reduced-motion: reduce) {{ * {{ animation:none !important; transition:none !important; }} }}
 @media (max-width:700px) {{ .block-container {{ padding:1rem; border-radius:18px; }} .topbar h1 {{ font-size:1.4rem; }} }}
 </style>
