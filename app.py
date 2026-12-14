@@ -178,6 +178,11 @@ def card(inner, title=None, sub=None, extra=""):
     return f'<div class="ui card {extra}">{t}{s}{inner}</div>'
 
 
+def pair(left, right):
+    """Two cards in one CSS grid row, so both always have the same height (no gaps)."""
+    return f'<div class="pair">{left}{right}</div>'
+
+
 def top(title, sub):
     md(f'<div class="ui top"><div><div class="t">{title}</div><div class="s">{sub}</div></div>'
        f'<div class="chips"><span class="chip">Model <b>{esc(model_name)}</b></span>'
@@ -296,6 +301,9 @@ button[data-testid="stBaseButton-secondary"], button[kind="secondary"] { border-
 
 /* Cards */
 .card { background:__CARD__; border:1px solid __LINE__; border-radius:24px; padding:26px 28px; box-shadow:0 12px 32px __SHADOW__; }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; align-items:stretch; }
+.pair > .card { height:100%; box-sizing:border-box; min-width:0; }
+@media (max-width:900px) { .pair { grid-template-columns:1fr; } }
 .card .ct { font-weight:800; font-size:1.12rem; letter-spacing:-.01em; }
 .card .cs { color:__MUTED__; font-size:.9rem; margin:4px 0 20px; }
 
@@ -562,21 +570,17 @@ elif page == "Portfolio":
                 grid += "</div>"
 
                 # Row 1: credit score chart + credit score x connection heatmap
-                a1, a2 = st.columns(2, gap="large")
-                with a1:
-                    md(card(col_chart(band_df["score_band"].tolist(), band_df["rate"].tolist(), overall) + legend(overall),
-                            "Default rate by credit score", "Lower scores default far more often"))
-                with a2:
-                    md(card(grid, "Credit score and connection together", "Default rate for each combination"))
+                md(pair(
+                    card(col_chart(band_df["score_band"].tolist(), band_df["rate"].tolist(), overall) + legend(overall),
+                         "Default rate by credit score", "Lower scores default far more often"),
+                    card(grid, "Credit score and connection together", "Default rate for each combination")))
 
                 # Row 2: BNPL provider + connection type
-                b1, b2 = st.columns(2, gap="large")
-                with b1:
-                    md(card(bar_rows(grouped_rate(data, "bnpl_provider"), "bnpl_provider", overall) + legend(overall),
-                            "By BNPL provider", "Provider-level default rate"))
-                with b2:
-                    md(card(bar_rows(grouped_rate(data, "connection_type"), "connection_type", overall) + legend(overall),
-                            "By connection type", "VPN and mobile compared with WiFi"))
+                md(pair(
+                    card(bar_rows(grouped_rate(data, "bnpl_provider"), "bnpl_provider", overall) + legend(overall),
+                         "By BNPL provider", "Provider-level default rate"),
+                    card(bar_rows(grouped_rate(data, "connection_type"), "connection_type", overall) + legend(overall),
+                         "By connection type", "VPN and mobile compared with WiFi")))
 
                 if "checkout_time_seconds" in data.columns:
                     tb = ["1–15 s", "16–30 s", "31–60 s", "61–120 s", "121+ s"]
