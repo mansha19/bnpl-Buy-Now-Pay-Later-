@@ -2,6 +2,8 @@
 
 A machine learning project that predicts whether a **Buy Now Pay Later (BNPL)** customer is likely to **default** (not pay back), using purchase and customer details.
 
+🔗 **Live app:** https://bnpl-buy-now-pay-later.streamlit.app/
+
 > ⚠️ The dataset is computer-generated sample data, not real customer data. Predictions are only risk scores, not final decisions.
 
 ---
@@ -25,7 +27,9 @@ The goal is to build a model that looks at the details of a purchase and estimat
 ├── bnpl_dataset_v2_dirty.csv   # Original dirty dataset (50,500 rows, 13 columns) - the notebook reads this
 ├── bnpl_dataset_cleaned.csv    # Clean data saved by the notebook (49,000 rows)
 ├── bnpl_model.joblib           # Saved final model (made by the notebook, Step 12)
-├── app.py                      # Streamlit app (frontend) that uses the saved model
+├── app.py                      # Streamlit app (BNPL Risk Desk) that uses the saved model
+├── bnpl_history.csv            # Saved assessment history (created automatically by the app)
+├── config.toml                 # Streamlit theme settings
 ├── requirements.txt            # Libraries to install
 └── README.md
 ```
@@ -133,7 +137,7 @@ The cut-off 0.16 was found from training data. With the normal cut-off 0.5, the 
 
 ## 🛠️ Tech Stack
 
-Python · Pandas · NumPy · Matplotlib · SciPy · Scikit-learn · Jupyter Notebook
+Python · Pandas · NumPy · Matplotlib · SciPy · Scikit-learn · Joblib · Streamlit · Jupyter Notebook
 
 ## ▶️ How to Run
 
@@ -147,19 +151,38 @@ pip install -r requirements.txt
 
 # 3. Open the notebook (it trains the model and saves bnpl_model.joblib)
 jupyter notebook PML_BNPL_Project_1.ipynb
+
+# 4. Start the web app
+streamlit run app.py
 ```
 
 Keep the CSV files in the same folder as the notebook. The notebook reads `bnpl_dataset_v2_dirty.csv`, cleans it, and saves `bnpl_dataset_cleaned.csv` and `bnpl_model.joblib`.
 
-## 🖥️ Streamlit App
+## 🖥️ Streamlit App (BNPL Risk Desk)
 
-After `bnpl_model.joblib` exists, run:
+Live version: https://bnpl-buy-now-pay-later.streamlit.app/
+
+After `bnpl_model.joblib` exists, run it on your computer:
 
 ```bash
 streamlit run app.py
 ```
 
-The app has 3 tabs: **Check Risk** (type the customer details and see the chance of default on a meter, the reasons, and a "What if...?" comparison), **Data Insights** (charts from `bnpl_dataset_cleaned.csv`) and **History** (checks made in the session, with CSV download). Keep `bnpl_dataset_cleaned.csv` in the same folder to see the charts.
+The app has 3 pages, chosen from the sidebar:
+
+| Page | What it does |
+|---|---|
+| 🔍 **Assess customer** | Set the customer profile (credit score, income, checkout time, BNPL provider, connection type) or load a ready example (Safe or Risky customer). See the chance of default on a meter with the decision cut-off, the reasons behind the result, and a "What if...?" comparison that changes one input at a time. Select **Save to history** to keep the check. |
+| 📊 **Portfolio insights** | Charts from `bnpl_dataset_cleaned.csv`: four summary cards (purchases, default rate, average credit score, scores below 580), then two rows of paired cards: *default rate by credit score* with *credit score and connection together* (heatmap), and *by BNPL provider* with *by connection type*. A last chart shows default rate by checkout speed. |
+| 🕘 **History** | All saved checks in one full-width table (no sideways scrolling), with a *Rows to show* option (latest 10, latest 25 or all), a **Result mix** card (low, medium and high risk counts) and a **Download history (CSV)** button. |
+
+### 💾 Permanent history
+
+Saved checks are written to `bnpl_history.csv` in the same folder as `app.py`, so they are still there after you close Streamlit and open it again. Each row stores: saved time, credit score, income, checkout time, provider, connection type, chance of default % and the result. The file is created the first time you select **Save to history**. To start fresh, delete `bnpl_history.csv`.
+
+> On Streamlit Community Cloud the disk is reset when the app restarts or is redeployed, so download the CSV regularly there. For a long-term online history, connect a database (for example SQLite, Supabase or Google Sheets).
+
+Keep `bnpl_dataset_cleaned.csv` in the same folder to see the Portfolio insights charts.
 
 > If you train the model again with a different scikit-learn version, run the notebook again so the saved model matches your version.
 
