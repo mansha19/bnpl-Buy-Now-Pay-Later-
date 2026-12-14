@@ -1,11 +1,11 @@
 import os
-import json
 import html
 import math
 import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
+from datetime import datetime
 
 # ============================================================
 # BNPL Risk Desk | live default-risk dashboard
@@ -207,34 +207,26 @@ def apply_preset():
         st.session_state[k] = p[pk]
 
 
-# ---------- Permanent history (saved to disk, survives closing Streamlit) ----------
-HISTORY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "history.json")
+# ------------------------------------------------------------
+# Permanent history: saved to a CSV file next to app.py, so it
+# survives closing Streamlit / restarting the app.
+# ------------------------------------------------------------
+HISTORY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bnpl_history.csv")
+HISTORY_COLS = ["Saved at", "Credit score", "Income", "Checkout (s)", "Provider",
+                "Connection", "Chance of default %", "Result"]
 
 
 def load_history():
-    """Read saved assessments from disk. Returns [] if the file is missing or damaged."""
+    if not os.path.exists(HISTORY_FILE):
+        return []
     try:
-        with open(HISTORY_FILE, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        return data if isinstance(data, list) else []
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return pd.read_csv(HISTORY_FILE).to_dict("records")
+    except Exception:
         return []
 
 
-def save_history(items):
-    """Write history to disk safely (temp file first, then replace)."""
-    tmp = HISTORY_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(items, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, HISTORY_FILE)
-
-
-def delete_entry(i):
-    """Button callback: remove one saved assessment and update the file."""
-    h = st.session_state["history"]
-    if 0 <= i < len(h):
-        h.pop(i)
-        save_history(h)
+def save_history(rows):
+    pd.DataFrame(rows, columns=HISTORY_COLS).to_csv(HISTORY_FILE, index=False)
 
 
 ss = st.session_state
@@ -357,7 +349,6 @@ button[data-testid="stBaseButton-secondary"], button[kind="secondary"] { border-
 .tbl { width:100%; border-collapse:collapse; font-size:.95rem; }
 .tbl th { text-align:left; color:__MUTED__; font-weight:600; padding:12px 14px; border-bottom:1px solid __LINE__; font-size:.84rem; }
 .tbl td { padding:14px; border-bottom:1px solid __LINE__; }
-.hth { color:__MUTED__; font-weight:600; font-size:.84rem; }
 .rpill { color:#fff !important; font-weight:800; font-size:.78rem; padding:4px 11px; border-radius:999px; }
 .empty { text-align:center; padding:34px 10px; color:__MUTED__; font-size:1rem; }
 .note { color:__MUTED__; font-size:.84rem; margin-top:14px; line-height:1.6; }
@@ -415,7 +406,8 @@ if page == "Assess":
     label, key, colour, advice = band(score)
 
     if save:
-        ss["history"].append({"Credit score": p["credit"], "Income": p["income"], "Checkout (s)": p["checkout"],
+        ss["history"].append({"Saved at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                              "Credit score": p["credit"], "Income": p["income"], "Checkout (s)": p["checkout"],
                               "Provider": p["provider"], "Connection": p["connection"],
                               "Chance of default %": percent, "Result": label.upper()})
         save_history(ss["history"])
@@ -593,7 +585,7 @@ elif page == "Portfolio":
 # PAGE: HISTORY
 # ============================================================
 else:
-    top("Assessment history", "Customers you saved. Stored permanently in history.json.")
+    top("Assessment history", "Saved permanently. Your history stays after you close the app.")
     hist = ss["history"]
     if not hist:
         md(card('<div class="empty">Nothing saved yet.<br>Open <b>Assess customer</b>, set a profile and select <b>Save to history</b>.</div>'))
@@ -608,43 +600,39 @@ else:
                 md(f'<div class="ui kpi {cls}"><div class="l">{l}</div><div class="v">{v}</div><div class="n">{n}</div></div>')
 
         colors = {"LOW RISK": SAFE, "MEDIUM RISK": WATCH, "HIGH RISK": RISK}
-        W = [1.1, 1.4, 1.1, 1.3, 1.4, 1.3, 1.5, 1.1]
-        with st.container(border=True):
-            md('<div class="ui card" style="background:none;border:0;box-shadow:none;padding:4px 0 0">'
-               '<div class="ct">Saved assessments</div><div class="cs" style="margin-bottom:6px">Newest first</div></div>')
-            hc = st.columns(W, vertical_alignment="center")
-            for col, name in zip(hc, list(table.columns) + ["Delete"]):
-                col.markdown(f'<div class="hth">{esc(name)}</div>', unsafe_allow_html=True)
-            for i in reversed(range(len(hist))):
-                r = hist[i]
-                cells = st.columns(W, vertical_alignment="center")
-                cells[0].write(str(r["Credit score"]))
-                cells[1].write(f"₹{int(r['Income']):,}")
-                cells[2].write(str(r["Checkout (s)"]))
-                cells[3].write(str(r["Provider"]))
-                cells[4].write(str(r["Connection"]))
-                cells[5].markdown(f"**{r['Chance of default %']}%**")
-                cells[6].markdown(f'<span class="rpill" style="background:{colors[r["Result"]]}">{esc(r["Result"].title())}</span>',
-                                  unsafe_allow_html=True)
-                cells[7].button("🗑 Delete", key=f"del_{i}", on_click=delete_entry, args=(i,), use_container_width=True)
-
-        counts = table["Result"].value_counts()
-        mx = max(counts.max(), 1) * 1.15
-        dist = ""
-        for lab in ["LOW RISK", "MEDIUM RISK", "HIGH RISK"]:
-            n = int(counts.get(lab, 0))
-            dist += (f'<div class="brow"><div class="bl">{lab.title()}</div><div class="btrack"><div class="bfill" '
-                     f'style="width:{n / mx * 100:.1f}%;background:{colors[lab]}"></div></div><div class="bval">{n}</div></div>')
-        st.write("")
-        md(card(dist, "Result mix", "How many checks fell in each band"))
-        st.write("")
-        b1, b2 = st.columns(2)
-        b1.download_button("Download history (CSV)", table.to_csv(index=False).encode("utf-8"),
-                           "bnpl_checks.csv", "text/csv", use_container_width=True)
-        if b2.button("Clear history", use_container_width=True):
-            ss["history"] = []
-            save_history(ss["history"])
-            st.rerun()
+        head = "".join(f"<th>{esc(c)}</th>" for c in table.columns)
+        body = ""
+        for _, r in table.iloc[::-1].iterrows():
+            tds = ""
+            for c in table.columns:
+                if c == "Result":
+                    tds += f'<td><span class="rpill" style="background:{colors[r[c]]}">{esc(r[c].title())}</span></td>'
+                elif c == "Income":
+                    tds += f"<td>₹{int(r[c]):,}</td>"
+                elif c == "Chance of default %":
+                    tds += f"<td><b>{r[c]}%</b></td>"
+                else:
+                    tds += f"<td>{esc(r[c])}</td>"
+            body += f"<tr>{tds}</tr>"
+        h1, h2 = st.columns([3, 2], gap="large")
+        with h1:
+            md(card(f'<div style="overflow-x:auto"><table class="tbl"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>',
+                    "Saved assessments", "Newest first"))
+        with h2:
+            counts = table["Result"].value_counts()
+            mx = max(counts.max(), 1) * 1.15
+            dist = ""
+            for lab in ["LOW RISK", "MEDIUM RISK", "HIGH RISK"]:
+                n = int(counts.get(lab, 0))
+                dist += (f'<div class="brow"><div class="bl">{lab.title()}</div><div class="btrack"><div class="bfill" '
+                         f'style="width:{n / mx * 100:.1f}%;background:{colors[lab]}"></div></div><div class="bval">{n}</div></div>')
+            md(card(dist, "Result mix", "How many checks fell in each band"))
+            st.download_button("⬇️  Download history (CSV)", table.to_csv(index=False).encode("utf-8"),
+                               "bnpl_checks.csv", "text/csv", use_container_width=True)
+            if st.button("Clear history", use_container_width=True):
+                ss["history"] = []
+                save_history([])
+                st.rerun()
 
 md('<div class="ui note" style="text-align:center;margin-top:26px">BNPL Risk Desk · Prototype on sample data. '
    'Decision support only, human review required.</div>')
