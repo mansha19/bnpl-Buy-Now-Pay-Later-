@@ -229,17 +229,6 @@ def save_history(items):
     os.replace(tmp, HISTORY_FILE)
 
 
-def view_entry(i):
-    """Button callback: load a saved assessment back into the Assess page."""
-    e = st.session_state["history"][i]
-    p = fix({"credit": e["Credit score"], "income": e["Income"], "checkout": e["Checkout (s)"],
-             "provider": e["Provider"], "connection": e["Connection"]})
-    for k, pk in KEYS.items():
-        st.session_state[k] = p[pk]
-    st.session_state["_profile"] = p
-    st.session_state["nav"] = "Assess"
-
-
 def delete_entry(i):
     """Button callback: remove one saved assessment and update the file."""
     h = st.session_state["history"]
@@ -368,6 +357,7 @@ button[data-testid="stBaseButton-secondary"], button[kind="secondary"] { border-
 .tbl { width:100%; border-collapse:collapse; font-size:.95rem; }
 .tbl th { text-align:left; color:__MUTED__; font-weight:600; padding:12px 14px; border-bottom:1px solid __LINE__; font-size:.84rem; }
 .tbl td { padding:14px; border-bottom:1px solid __LINE__; }
+.hth { color:__MUTED__; font-weight:600; font-size:.84rem; }
 .rpill { color:#fff !important; font-weight:800; font-size:.78rem; padding:4px 11px; border-radius:999px; }
 .empty { text-align:center; padding:34px 10px; color:__MUTED__; font-size:1rem; }
 .note { color:__MUTED__; font-size:.84rem; margin-top:14px; line-height:1.6; }
@@ -618,42 +608,35 @@ else:
                 md(f'<div class="ui kpi {cls}"><div class="l">{l}</div><div class="v">{v}</div><div class="n">{n}</div></div>')
 
         colors = {"LOW RISK": SAFE, "MEDIUM RISK": WATCH, "HIGH RISK": RISK}
-        head = "".join(f"<th>{esc(c)}</th>" for c in table.columns)
-        body = ""
-        for _, r in table.iloc[::-1].iterrows():
-            tds = ""
-            for c in table.columns:
-                if c == "Result":
-                    tds += f'<td><span class="rpill" style="background:{colors[r[c]]}">{esc(r[c].title())}</span></td>'
-                elif c == "Income":
-                    tds += f"<td>₹{int(r[c]):,}</td>"
-                elif c == "Chance of default %":
-                    tds += f"<td><b>{r[c]}%</b></td>"
-                else:
-                    tds += f"<td>{esc(r[c])}</td>"
-            body += f"<tr>{tds}</tr>"
-        h1, h2 = st.columns([3, 2], gap="large")
-        with h1:
-            md(card(f'<div style="overflow-x:auto"><table class="tbl"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>',
-                    "Saved assessments", "Newest first"))
-        with h2:
-            counts = table["Result"].value_counts()
-            mx = max(counts.max(), 1) * 1.15
-            dist = ""
-            for lab in ["LOW RISK", "MEDIUM RISK", "HIGH RISK"]:
-                n = int(counts.get(lab, 0))
-                dist += (f'<div class="brow"><div class="bl">{lab.title()}</div><div class="btrack"><div class="bfill" '
-                         f'style="width:{n / mx * 100:.1f}%;background:{colors[lab]}"></div></div><div class="bval">{n}</div></div>')
-            md(card(dist, "Result mix", "How many checks fell in each band"))
+        W = [1.1, 1.4, 1.1, 1.3, 1.4, 1.3, 1.5, 1.1]
+        with st.container(border=True):
+            md('<div class="ui card" style="background:none;border:0;box-shadow:none;padding:4px 0 0">'
+               '<div class="ct">Saved assessments</div><div class="cs" style="margin-bottom:6px">Newest first</div></div>')
+            hc = st.columns(W, vertical_alignment="center")
+            for col, name in zip(hc, list(table.columns) + ["Delete"]):
+                col.markdown(f'<div class="hth">{esc(name)}</div>', unsafe_allow_html=True)
+            for i in reversed(range(len(hist))):
+                r = hist[i]
+                cells = st.columns(W, vertical_alignment="center")
+                cells[0].write(str(r["Credit score"]))
+                cells[1].write(f"₹{int(r['Income']):,}")
+                cells[2].write(str(r["Checkout (s)"]))
+                cells[3].write(str(r["Provider"]))
+                cells[4].write(str(r["Connection"]))
+                cells[5].markdown(f"**{r['Chance of default %']}%**")
+                cells[6].markdown(f'<span class="rpill" style="background:{colors[r["Result"]]}">{esc(r["Result"].title())}</span>',
+                                  unsafe_allow_html=True)
+                cells[7].button("🗑 Delete", key=f"del_{i}", on_click=delete_entry, args=(i,), use_container_width=True)
+
+        counts = table["Result"].value_counts()
+        mx = max(counts.max(), 1) * 1.15
+        dist = ""
+        for lab in ["LOW RISK", "MEDIUM RISK", "HIGH RISK"]:
+            n = int(counts.get(lab, 0))
+            dist += (f'<div class="brow"><div class="bl">{lab.title()}</div><div class="btrack"><div class="bfill" '
+                     f'style="width:{n / mx * 100:.1f}%;background:{colors[lab]}"></div></div><div class="bval">{n}</div></div>')
         st.write("")
-        md('<div class="ui side-label">Open or delete a saved check</div>')
-        for i in reversed(range(len(hist))):
-            r = hist[i]
-            c0, c1, c2 = st.columns([6, 1.4, 1.2], vertical_alignment="center")
-            c0.markdown(f"**{r['Result'].title()}** · {r['Chance of default %']}% · "
-                        f"Score {r['Credit score']} · ₹{int(r['Income']):,} · {r['Provider']} · {r['Connection']}")
-            c1.button("View result", key=f"view_{i}", on_click=view_entry, args=(i,), use_container_width=True)
-            c2.button("Delete", key=f"del_{i}", on_click=delete_entry, args=(i,), use_container_width=True)
+        md(card(dist, "Result mix", "How many checks fell in each band"))
         st.write("")
         b1, b2 = st.columns(2)
         b1.download_button("Download history (CSV)", table.to_csv(index=False).encode("utf-8"),
